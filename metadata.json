@@ -1,0 +1,6 @@
+{
+  "name": "AMATA FLORAL MUSE",
+  "description": "Where every floral bloom tells a story. Beautiful floral creations and export fresh cut flowers from Nakuru, Kenya.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,113 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && isEmailVerified() && (
+        request.auth.token.email in ['ukweliproducts@gmail.com', 'amatafloralmuse@gmail.com'] ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidReview(data) {
+      return data.keys().hasAll(['authorUid', 'authorName', 'roleOrLocation', 'rating', 'comment', 'createdAt']) &&
+        data.keys().hasOnly(['authorUid', 'authorName', 'roleOrLocation', 'rating', 'comment', 'createdAt']) &&
+        data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 80 &&
+        data.roleOrLocation is string && data.roleOrLocation.size() >= 2 && data.roleOrLocation.size() <= 80 &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        data.comment is string && data.comment.size() >= 5 && data.comment.size() <= 600 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidGalleryPost(data) {
+      return data.keys().hasAll(['title', 'category', 'imageUrl', 'caption', 'authorUid', 'createdAt']) &&
+        data.keys().hasOnly(['title', 'category', 'imageUrl', 'caption', 'authorUid', 'createdAt']) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 40 &&
+        data.category in ['Weddings & Events', 'Luxury Bouquets', 'Export Blooms', 'Behind the Scenes'] &&
+        data.imageUrl is string && data.imageUrl.size() >= 10 && data.imageUrl.size() <= 350000 &&
+        data.imageUrl.matches('^(https://|data:image/(jpeg|png|webp);base64,).*') &&
+        data.caption is string && data.caption.size() <= 300 &&
+        data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    // --- Connection Probe (used by startup testConnection()) ---
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // --- Admin Role Records (Console-managed only) ---
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isEmailVerified() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // --- Customer Reviews ---
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId);
+      allow list: if true;
+
+      allow create: if isSignedIn() && isEmailVerified() && isValidId(reviewId) &&
+        isValidReview(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+
+      allow update: if isSignedIn() && isEmailVerified() && isValidId(reviewId) &&
+        isValidReview(incoming()) &&
+        (isAdmin() || existing().authorUid == request.auth.uid) &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['authorName', 'roleOrLocation', 'rating', 'comment']);
+
+      allow delete: if isSignedIn() && isEmailVerified() && isValidId(reviewId) &&
+        (isAdmin() || existing().authorUid == request.auth.uid);
+    }
+
+    // --- Live Portfolio Gallery Posts ---
+    match /galleryPosts/{postId} {
+      allow get: if isValidId(postId);
+      allow list: if true;
+
+      allow create: if isAdmin() && isValidId(postId) &&
+        isValidGalleryPost(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+
+      allow update: if isAdmin() && isValidId(postId) &&
+        isValidGalleryPost(incoming()) &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'imageUrl', 'caption']);
+
+      allow delete: if isAdmin() && isValidId(postId);
+    }
+  }
+}

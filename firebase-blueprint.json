@@ -1,0 +1,117 @@
+{
+  "entities": {
+    "Review": {
+      "title": "Review",
+      "description": "A verified customer review and rating for Amata Floral Muse.",
+      "type": "object",
+      "properties": {
+        "authorUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the reviewer.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Display name of the customer.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "roleOrLocation": {
+          "type": "string",
+          "description": "Customer occasion or city (e.g. Wedding Client · Nakuru).",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "rating": {
+          "type": "integer",
+          "description": "Star rating from 1 to 5."
+        },
+        "comment": {
+          "type": "string",
+          "description": "Customer review text.",
+          "minLength": 5,
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the review was created."
+        }
+      },
+      "required": ["authorUid", "authorName", "roleOrLocation", "rating", "comment", "createdAt"]
+    },
+    "GalleryPost": {
+      "title": "GalleryPost",
+      "description": "A live portfolio photo of an event, bouquet, or export batch published by the owner.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Title of the floral creation or event.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Weddings & Events", "Luxury Bouquets", "Export Blooms", "Behind the Scenes"],
+          "description": "Portfolio category.",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "HTTPS URL or compressed image data URI.",
+          "minLength": 10,
+          "maxLength": 350000,
+          "pattern": "^(https://|data:image/(jpeg|png|webp);base64,).*"
+        },
+        "caption": {
+          "type": "string",
+          "description": "Short description or location note.",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "authorUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner who published the post.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the post was published."
+        }
+      },
+      "required": ["title", "category", "imageUrl", "caption", "authorUid", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Server/console-managed admin role marker.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "maxLength": 20
+        }
+      },
+      "required": ["role"]
+    }
+  },
+  "firestore": {
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Public customer reviews submitted by verified Google-authenticated users."
+    },
+    "/galleryPosts/{postId}": {
+      "schema": { "$ref": "#/entities/GalleryPost" },
+      "description": "Live portfolio photos managed exclusively by the Amata Floral Muse owner/admins."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Console-provisioned admin role records."
+    }
+  }
+}
