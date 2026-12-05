@@ -512,6 +512,17 @@ export default function App() {
         </div>
 
         <div className="relative z-10 max-w-4xl mx-auto text-center space-y-6">
+          <div className="flex justify-center mb-2">
+            <div className="relative p-1.5 rounded-full bg-gradient-to-tr from-amber-400 via-amber-200 to-[#831843] shadow-2xl animate-pulse">
+              <img 
+                src="/assets/aistudio/amata_floral_muse_539a2df7.jpeg" 
+                alt="Amata Floral Muse Logo Emblem" 
+                className="w-20 h-20 sm:w-24 sm:h-24 rounded-full object-cover border-2 border-white/90 shadow-inner"
+                referrerPolicy="no-referrer"
+              />
+            </div>
+          </div>
+
           <h1 className="text-4xl sm:text-6xl lg:text-7xl font-bold tracking-tight font-serif leading-[1.1] text-balance drop-shadow-md">
             Where every floral bloom tells a story.
           </h1>
