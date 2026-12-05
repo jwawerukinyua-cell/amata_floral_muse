@@ -17,10 +17,12 @@ import {
   MessageCircle,
   Camera,
   Play,
-  ImagePlus
+  ImagePlus,
+  Share2,
+  Check
 } from 'lucide-react';
 import { onAuthStateChanged, User } from 'firebase/auth';
-import { collection, doc, getDoc, onSnapshot, orderBy, query } from 'firebase/firestore';
+import { collection, doc, getDoc, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
 import {
   ADMIN_EMAILS,
   auth,
@@ -154,6 +156,8 @@ export default function App() {
   const [liveGalleryPosts, setLiveGalleryPosts] = useState<LiveGalleryPost[]>([]);
   const [legalTab, setLegalTab] = useState<LegalTab | null>(null);
   const [isOwnerStudioOpen, setIsOwnerStudioOpen] = useState(false);
+  const [quotaLimited, setQuotaLimited] = useState(false);
+  const [shareToast, setShareToast] = useState(false);
   const [, setFatalError] = useState<Error | null>(null);
 
   // Consultation form state
@@ -190,13 +194,20 @@ export default function App() {
       }
     });
 
+    const isQuotaError = (err: unknown) => {
+      const msg = err instanceof Error ? err.message : String(err);
+      return /quota|resource-exhausted/i.test(msg);
+    };
+
     const reviewsQuery = query(
       collection(db, 'reviews'),
-      orderBy('createdAt', 'desc')
+      orderBy('createdAt', 'desc'),
+      limit(20)
     );
     const unsubReviews = onSnapshot(
       reviewsQuery,
       (snapshot) => {
+        setQuotaLimited(false);
         const items: LiveReview[] = snapshot.docs.map((d) => ({
           id: d.id,
           ...(d.data() as Omit<LiveReview, 'id'>),
@@ -204,6 +215,10 @@ export default function App() {
         setLiveReviews(items);
       },
       (error) => {
+        if (isQuotaError(error)) {
+          setQuotaLimited(true);
+          return;
+        }
         setFatalError(() => {
           handleFirestoreError(error, OperationType.LIST, 'reviews');
           return null;
@@ -213,11 +228,13 @@ export default function App() {
 
     const galleryQuery = query(
       collection(db, 'galleryPosts'),
-      orderBy('createdAt', 'desc')
+      orderBy('createdAt', 'desc'),
+      limit(24)
     );
     const unsubGallery = onSnapshot(
       galleryQuery,
       (snapshot) => {
+        setQuotaLimited(false);
         const posts: LiveGalleryPost[] = snapshot.docs.map((d) => ({
           id: d.id,
           ...(d.data() as Omit<LiveGalleryPost, 'id'>),
@@ -225,6 +242,10 @@ export default function App() {
         setLiveGalleryPosts(posts);
       },
       (error) => {
+        if (isQuotaError(error)) {
+          setQuotaLimited(true);
+          return;
+        }
         setFatalError(() => {
           handleFirestoreError(error, OperationType.LIST, 'galleryPosts');
           return null;
@@ -298,6 +319,33 @@ export default function App() {
     setConsultationBooked(true);
   };
 
+  const handleShareSite = async () => {
+    const shareData = {
+      title: 'Amata Floral Muse',
+      text: 'Where every floral bloom tells a story. Nakuru, Kenya · Luxury floristry & event styling.',
+      url: window.location.href,
+    };
+    try {
+      if (navigator.share) {
+        await navigator.share(shareData);
+      } else {
+        await navigator.clipboard.writeText(window.location.href);
+        setShareToast(true);
+        setTimeout(() => setShareToast(false), 3500);
+      }
+    } catch (err) {
+      if ((err as Error).name !== 'AbortError') {
+        try {
+          await navigator.clipboard.writeText(window.location.href);
+          setShareToast(true);
+          setTimeout(() => setShareToast(false), 3500);
+        } catch {
+          // ignore
+        }
+      }
+    }
+  };
+
   const filteredProducts = activeTab === 'all' 
     ? PRODUCTS 
     : PRODUCTS.filter(p => p.category === activeTab);
@@ -354,6 +402,16 @@ export default function App() {
 
           {/* Zone 3: Primary Action, Cart & Mobile Menu Toggle */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={handleShareSite}
+              title="Share Amata Floral Muse"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-amber-200 bg-gradient-to-r from-[#831843] to-[#581c87] rounded-full hover:opacity-95 transition-all shadow-sm cursor-pointer whitespace-nowrap border border-amber-400/30"
+            >
+              <Share2 className="w-3.5 h-3.5 text-amber-300" />
+              <span>Share</span>
+            </button>
+
             <a 
               href="https://wa.me/254798501892" 
               target="_blank" 
@@ -405,6 +463,17 @@ export default function App() {
               <a href="#about" onClick={() => setMobileMenuOpen(false)} className="py-2.5 px-3 rounded-xl hover:bg-stone-100 hover:text-[#831843] transition-colors">Our Story</a>
             </nav>
             <div className="pt-3 border-t border-[#e7e5e4] flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  handleShareSite();
+                }}
+                className="flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-amber-200 bg-gradient-to-r from-[#831843] to-[#581c87] rounded-xl transition-colors border border-amber-400/30 shadow-sm cursor-pointer"
+              >
+                <Share2 className="w-4 h-4 text-amber-300" />
+                <span>Share Amata Floral Muse</span>
+              </button>
               <a 
                 href="https://wa.me/254798501892" 
                 target="_blank" 
@@ -942,7 +1011,12 @@ export default function App() {
       </section>
 
       {/* LIVE CUSTOMER REVIEWS */}
-      <CustomerReviewsSection user={user} isAdmin={isAdmin} reviews={liveReviews} />
+      <CustomerReviewsSection
+        user={user}
+        isAdmin={isAdmin}
+        reviews={liveReviews}
+        quotaLimited={quotaLimited}
+      />
 
       {/* FOOTER */}
       <footer className="bg-[#1c1917] text-white py-16 px-6 lg:px-12 border-t border-stone-800">
@@ -1008,6 +1082,14 @@ export default function App() {
               Direct farm-to-air export inquiries, TikTok updates, and live gallery publishing.
             </p>
             <div className="flex flex-col gap-2.5">
+              <button
+                type="button"
+                onClick={handleShareSite}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-gradient-to-r from-[#831843] to-[#581c87] hover:opacity-95 text-amber-200 font-semibold rounded-xl text-xs transition-all border border-amber-400/30 shadow-sm cursor-pointer whitespace-nowrap"
+              >
+                <Share2 className="w-4 h-4 text-amber-300 shrink-0" />
+                <span>Share Site</span>
+              </button>
               <a 
                 href="https://wa.me/254798501892?text=Hello%20Amata%20Floral%20Muse,%20I%20am%20interested%20in%20export%20flowers."
                 target="_blank"
@@ -1368,7 +1450,30 @@ export default function App() {
         user={user}
         isAdmin={isAdmin}
         livePosts={liveGalleryPosts}
+        quotaLimited={quotaLimited}
       />
+
+      {/* FLOATING PREMIUM SHARE BUTTON / TOAST */}
+      <div className="fixed bottom-6 left-6 z-40 flex items-center gap-3">
+        <button
+          type="button"
+          onClick={handleShareSite}
+          aria-label="Share Amata Floral Muse"
+          className="group flex items-center gap-2.5 px-4 py-3 bg-gradient-to-r from-[#831843] via-[#6b21a8] to-[#581c87] text-amber-200 hover:text-white rounded-full shadow-2xl hover:scale-105 transition-all border border-amber-400/50 cursor-pointer font-medium text-xs backdrop-blur-md"
+        >
+          <div className="w-7 h-7 rounded-full bg-amber-400/20 flex items-center justify-center text-amber-300 group-hover:rotate-12 transition-transform">
+            <Share2 className="w-3.5 h-3.5" />
+          </div>
+          <span className="font-serif tracking-wide hidden sm:inline">Share Amata Floral Muse</span>
+        </button>
+
+        {shareToast && (
+          <div className="flex items-center gap-2 bg-[#1c1917] text-amber-200 px-4 py-2.5 rounded-2xl shadow-2xl border border-amber-400/40 text-xs animate-fadeIn">
+            <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>Link copied to clipboard! Ready to share.</span>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

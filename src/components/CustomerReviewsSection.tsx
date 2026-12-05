@@ -67,12 +67,14 @@ interface CustomerReviewsSectionProps {
   user: User | null;
   isAdmin: boolean;
   reviews: LiveReview[];
+  quotaLimited?: boolean;
 }
 
 export function CustomerReviewsSection({
   user,
   isAdmin,
   reviews,
+  quotaLimited = false,
 }: CustomerReviewsSectionProps) {
   const [authorName, setAuthorName] = useState('');
   const [roleOrLocation, setRoleOrLocation] = useState('');
@@ -186,8 +188,8 @@ export function CustomerReviewsSection({
       setRating(5);
       setComment('');
     } catch (err) {
-      if (err instanceof Error && err.message.includes('Quota exceeded')) {
-        setErrorMsg('Daily database quota exceeded. Please try again tomorrow.');
+      if (err instanceof Error && /quota|resource-exhausted/i.test(err.message)) {
+        setErrorMsg('Daily database quota was reached. Live submissions will resume tomorrow.');
       } else {
         handleFirestoreError(
           err,
@@ -211,8 +213,8 @@ export function CustomerReviewsSection({
       }
       setSuccessMsg('Review deleted.');
     } catch (err) {
-      if (err instanceof Error && err.message.includes('Quota exceeded')) {
-        setErrorMsg('Daily database quota exceeded. Please try again tomorrow.');
+      if (err instanceof Error && /quota|resource-exhausted/i.test(err.message)) {
+        setErrorMsg('Daily database quota was reached. Please try again tomorrow.');
       } else {
         handleFirestoreError(err, OperationType.DELETE, `reviews/${reviewId}`);
       }
@@ -376,6 +378,12 @@ export function CustomerReviewsSection({
               </p>
             </div>
           </div>
+
+          {quotaLimited && (
+            <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+              Live database reads have reached today&apos;s free-tier limit and will reset automatically tomorrow. Featured client stories remain visible below.
+            </div>
+          )}
 
           {errorMsg && (
             <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-3">

@@ -46,6 +46,7 @@ interface OwnerStudioModalProps {
   user: User | null;
   isAdmin: boolean;
   livePosts: LiveGalleryPost[];
+  quotaLimited?: boolean;
 }
 
 const MAX_IMAGE_CHARS = 340000;
@@ -113,6 +114,7 @@ export function OwnerStudioModal({
   user,
   isAdmin,
   livePosts,
+  quotaLimited = false,
 }: OwnerStudioModalProps) {
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<GalleryCategory>('Weddings & Events');
@@ -211,8 +213,8 @@ export function OwnerStudioModal({
       setImageUrl('');
       setSuccessMsg('Live photo published! It is now visible at the top of the Portfolio Showcase.');
     } catch (err) {
-      if (err instanceof Error && err.message.includes('Quota exceeded')) {
-        setErrorMsg('Daily database quota exceeded. Please try again tomorrow.');
+      if (err instanceof Error && /quota|resource-exhausted/i.test(err.message)) {
+        setErrorMsg('Daily database quota was reached. Please try again tomorrow or upgrade the Firebase plan.');
       } else {
         handleFirestoreError(err, OperationType.CREATE, 'galleryPosts');
       }
@@ -229,8 +231,8 @@ export function OwnerStudioModal({
       await deleteDoc(doc(db, 'galleryPosts', postId));
       setSuccessMsg('Photo removed from the live portfolio.');
     } catch (err) {
-      if (err instanceof Error && err.message.includes('Quota exceeded')) {
-        setErrorMsg('Daily database quota exceeded. Please try again tomorrow.');
+      if (err instanceof Error && /quota|resource-exhausted/i.test(err.message)) {
+        setErrorMsg('Daily database quota was reached. Please try again tomorrow.');
       } else {
         handleFirestoreError(err, OperationType.DELETE, `galleryPosts/${postId}`);
       }
@@ -343,6 +345,12 @@ export function OwnerStudioModal({
                   <span>Sign Out</span>
                 </button>
               </div>
+
+              {quotaLimited && (
+                <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+                  This Firebase project has reached its daily free-tier read limit and will reset tomorrow (or immediately if moved to a standalone project / upgraded plan).
+                </div>
+              )}
 
               {errorMsg && (
                 <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
